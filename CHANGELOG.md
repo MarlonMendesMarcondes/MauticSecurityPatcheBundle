@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- SessionGuard: no login, grava fora do armazenamento de sessões do PHP qual
+  usuário entrou em cada sessão. Se numa requisição o usuário da sessão for
+  outro (arquivo de sessão editado para virar um admin), derruba a sessão,
+  manda para o login (401 em AJAX) e gera alerta. Sessão aberta antes do
+  plugin é vinculada na primeira requisição, ou derrubada com
+  `security_session_strict = true`. Desligável com
+  `security_session_guard = false`.
+
 ## 0.5.0
 
 - Varredura de arquivos suspeitos (`mautic:security:scan`, para o cron):

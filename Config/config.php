@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautic Security Patche',
     'description' => 'Proteções contra execução de código e detecção de invasão: log sem tags PHP, bloqueio de upload de PHP, autoteste de exposição e alertas.',
-    'version'     => '0.5.0',
+    'version'     => '0.6.0',
     'author'      => 'Educa Insights',
 
     'parameters' => [
@@ -28,5 +28,11 @@ return [
         // Varredura (mautic:security:scan): caminhos, relativos à raiz do Mautic,
         // que não devem ser apontados (ex.: um arquivo legítimo conferido à mão).
         'security_scan_ignore' => [],
+
+        // SessionGuard: derruba a sessão cujo usuário mudou sem novo login (sessão forjada).
+        'security_session_guard' => true,
+        // true = sessão sem vínculo (aberta antes do plugin) também é derrubada, o que força
+        // um novo login de todos. false = a sessão é vinculada na primeira requisição.
+        'security_session_strict' => false,
     ],
 ];

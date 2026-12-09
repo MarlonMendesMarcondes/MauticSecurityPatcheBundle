@@ -5,10 +5,12 @@ declare(strict_types=1);
 use Mautic\CoreBundle\DependencyInjection\MauticCoreExtension;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\AlertThrottle;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
+use MauticPlugin\MauticSecurityPatcheBundle\EventListener\SessionGuardSubscriber;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\UploadGuardSubscriber;
 use MauticPlugin\MauticSecurityPatcheBundle\Log\PhpTagLogProcessor;
 use MauticPlugin\MauticSecurityPatcheBundle\Scan\PublicPhpScanner;
 use MauticPlugin\MauticSecurityPatcheBundle\SelfTest\ExposureSelfTest;
+use MauticPlugin\MauticSecurityPatcheBundle\Session\SessionBindingStore;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -49,4 +51,12 @@ return function (ContainerConfigurator $configurator): void {
     $services->set(PublicPhpScanner::class)
         ->arg('$applicationDir', '%mautic.application_dir%')
         ->arg('$logsDir', '%kernel.logs_dir%');
+
+    // Fora do armazenamento de sessões do PHP: quem edita a sessão não edita o vínculo.
+    $services->set(SessionBindingStore::class)
+        ->arg('$stateDir', '%kernel.project_dir%/var/security-patche/sessions');
+
+    $services->set(SessionGuardSubscriber::class)
+        ->arg('$logger', service('monolog.logger.mautic'))
+        ->arg('$alerters', service_locator([SecurityAlerter::class => service(SecurityAlerter::class)]));
 };

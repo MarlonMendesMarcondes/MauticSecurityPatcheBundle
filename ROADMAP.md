@@ -21,8 +21,8 @@ quem já está dentro.
 | 3 | Canal de alertas (notificação no Mautic + webhook) | base das fases 4 a 7 | ✅ feito (0.3.0) |
 | 4 | Autoteste de exposição | detecta | ✅ feito (0.4.0) |
 | 5 | Varredura de PHP em pastas públicas | detecta | ✅ feito (0.5.0) |
-| 6 | Vínculo de sessão (SessionGuard) | detecta e bloqueia | ⏳ próxima |
-| 7 | Admin criado fora da tela | detecta | 📋 planejada |
+| 6 | Vínculo de sessão (SessionGuard) | detecta e bloqueia | ✅ feito (0.6.0) |
+| 7 | Admin criado fora da tela | detecta | ⏳ próxima |
 | 8 | Integridade do código (app/, plugins/, vendor/) | detecta | 💡 ideia |
 
 ### Fase 1 — Log sem tag PHP ✅
@@ -109,12 +109,29 @@ quem já está dentro.
   apontados; o log com a injeção feita antes do plugin = "log com código PHP
   injetado". Varredura completa em 0,7 s.
 
-### Fase 6 — Vínculo de sessão (SessionGuard)
+### Fase 6 — Vínculo de sessão (SessionGuard) ✅
 
-- No login, grava numa tabela do plugin qual usuário é dono da sessão.
-- Em cada requisição autenticada, se o usuário da sessão não for o dono
-  gravado, derruba a sessão e alerta.
-- Barra a troca de usuário feita editando o arquivo de sessão.
+- `Session/SessionBindingStore`: um arquivo por sessão em
+  `var/security-patche/sessions/`, nome = sha256 do id (o id não fica no
+  disco), conteúdo = id do usuário, permissão 0600. Coleta de lixo de
+  vínculos sem uso há 7 dias (ou `session.gc_maxlifetime`, o maior).
+- `EventListener/SessionGuardSubscriber`: grava no `security.interactive_login`
+  (formulário, SAML, lembrar de mim), apaga no logout e confere em
+  `kernel.request` com prioridade 7, logo depois do firewall.
+- Usuário da sessão diferente do vínculo: apaga o vínculo, zera o token,
+  invalida a sessão, redireciona para `/s/login` (401 JSON em AJAX) e gera o
+  alerta `session_user_swap`.
+- Sem vínculo: vincula na primeira requisição; em modo estrito, derruba.
+- Fato verificado no Mautic 5.2.8: o token na sessão guarda id, usuário e
+  hash da senha, e `User::isEqualTo` compara com o banco. Por isso trocar a
+  senha derruba as sessões do usuário, e por isso o invasor precisou copiar o
+  hash da vítima para dentro da sessão. A `secret_key` não afeta sessões.
+- Fora do alcance: cookie "lembrar de mim" forjado com a `rememberme_key`
+  vazada gera um login "legítimo" (o vínculo nasce com a vítima).
+- Teste real, reproduzindo o `forge_sess2` do invasor (login como admin
+  temporário, edição do arquivo de sessão com id, usuário e hash de outro
+  admin): sem o SessionGuard o dashboard abriu como a vítima; com ele, 302
+  para o login, log crítico e notificação para os admins.
 
 ### Fase 7 — Admin criado fora da tela
 

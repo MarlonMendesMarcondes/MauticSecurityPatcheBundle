@@ -21,6 +21,7 @@
             <directory>Command</directory>
             <directory>SelfTest</directory>
             <directory>Scan</directory>
+            <directory>Session</directory>
         </include>
     </source>
 </phpunit>

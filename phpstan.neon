@@ -9,6 +9,7 @@ parameters:
         - Command
         - SelfTest
         - Scan
+        - Session
         - DTO
         - DependencyInjection
     bootstrapFiles:

@@ -80,6 +80,17 @@ Não apaga nem move nada: lista, alerta e sai com `1`. Não confere `app/`,
 
     */15 * * * * php /caminho/bin/console mautic:security:scan
 
+**SessionGuard.** No login, o plugin grava, fora do armazenamento de sessões
+do PHP, qual usuário entrou em cada sessão. Se o usuário da sessão mudar sem
+um novo login (alguém com acesso ao servidor editou o arquivo de sessão para
+virar um admin), a sessão é derrubada, a pessoa volta para o login e sai um
+alerta com o usuário da sessão, quem de fato fez login, IP e navegador.
+
+Sessões abertas antes da instalação são vinculadas na primeira requisição.
+Com `security_session_strict = true`, elas são derrubadas (todos fazem login
+de novo uma vez). Não cobre cookie "lembrar de mim" forjado com a
+`rememberme_key` vazada: isso só se resolve trocando a chave e as senhas.
+
 O plugin não substitui a regra no servidor web que bloqueia `var/`, `.env`,
 `.git` e PHP em `media/`. Ele é uma segunda barreira.
 
@@ -97,6 +108,8 @@ Configuração (em `config/local.php`, todas opcionais):
 | `security_alert_webhook_token` | vazio | Enviado no header `X-Mautic-Security-Token` para o webhook conferir a origem. |
 | `security_alert_throttle_minutes` | `360` | Mesmo alerta (tipo + chave, ex.: upload do mesmo IP) sai no máximo uma vez nesse intervalo. `0` = sem limite. |
 | `security_alert_notify_admins` | `true` | Notificação no Mautic para cada admin ativo. |
+| `security_session_guard` | `true` | Liga o SessionGuard. |
+| `security_session_strict` | `false` | `true` = sessão sem vínculo (aberta antes do plugin) também é derrubada. |
 | `security_selftest_base_url` | vazio | URL que o autoteste usa. Vazio = `site_url`. |
 | `security_scan_ignore` | `[]` | Caminhos, relativos à raiz do Mautic, que a varredura não aponta (exceção conferida à mão). |
 | `security_selftest_resolve_ip` | vazio | IP para onde o autoteste resolve o host (ex.: `127.0.0.1`), quando o servidor não alcança o próprio domínio. |
@@ -105,7 +118,8 @@ Depois de mudar, limpe o cache e teste os canais:
 
     php bin/console mautic:security:test-alert
 
-O estado da janela de repetição fica em `var/security-patche/`, fora do cache.
+O estado da janela de repetição e os vínculos de sessão ficam em
+`var/security-patche/`, fora do cache.
 
 **Para remover ou renomear o plugin**, apague `var/cache/prod` à mão antes de
 reconstruir o cache (`cache:warmup`). O container compilado guarda o
