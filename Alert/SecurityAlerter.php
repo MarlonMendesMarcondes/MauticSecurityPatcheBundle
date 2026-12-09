@@ -38,7 +38,9 @@ class SecurityAlerter
         private LoggerInterface $logger,
         private string $pluginVersion = '',
         private ?MailerInterface $mailer = null,
+        private ?AlertEmailRenderer $renderer = null,
     ) {
+        $this->renderer ??= new AlertEmailRenderer($parameters);
     }
 
     /**
@@ -136,42 +138,33 @@ class SecurityAlerter
             'titulo'     => $alert->title,
             'detalhes'   => $alert->details,
             'data_hora'  => gmdate('Y-m-d\TH:i:s\Z'),
+            'data_hora_local' => $this->renderer->localTime(),
             'plugin'     => 'MauticSecurityPatcheBundle '.$this->pluginVersion,
         ];
     }
 
     public function emailSubject(SecurityAlert $alert): string
     {
-        $host = parse_url((string) $this->parameters->get('site_url', ''), PHP_URL_HOST) ?: (string) gethostname();
-
-        return sprintf('[Alerta de segurança] %s — %s', $alert->title, $host);
+        return $this->renderer->subject($alert);
     }
 
     public function emailBody(SecurityAlert $alert): string
     {
-        $payload = $this->webhookPayload($alert);
-        $lines   = [
-            $alert->title,
-            '',
-            'Instância: '.$payload['instancia'],
-            'Servidor: '.$payload['servidor'],
-            'Severidade: '.$alert->severity,
-            'Data/hora (UTC): '.$payload['data_hora'],
-            '',
-        ];
+        return $this->renderer->text($alert, $this->emailFooter());
+    }
 
-        foreach ($alert->details as $key => $value) {
-            $lines[] = $key.': '.$value;
-        }
+    public function emailHtml(SecurityAlert $alert): string
+    {
+        return $this->renderer->html($alert, $this->emailFooter());
+    }
 
-        $lines[] = '';
-        $lines[] = 'Enviado por '.$payload['plugin'].'. O mesmo alerta não se repete dentro da janela de '.(int) $this->parameters->get('security_alert_throttle_minutes', 360).' minutos.';
-
-        return implode("\n", $lines);
+    private function emailFooter(): string
+    {
+        return sprintf('Enviado por MauticSecurityPatcheBundle %s. O mesmo alerta não se repete dentro da janela de %d minutos.', $this->pluginVersion, (int) $this->parameters->get('security_alert_throttle_minutes', 360));
     }
 
     /**
-     * Só texto puro: os detalhes trazem dados do atacante e não podem virar HTML.
+     * HTML + texto. O HTML escapa todo dado do atacante (AlertEmailRenderer).
      *
      * @param string[] $to
      */
@@ -191,7 +184,8 @@ class SecurityAlerter
             $email = (new Email())
                 ->to(...$to)
                 ->subject($this->emailSubject($alert))
-                ->text($this->emailBody($alert));
+                ->text($this->emailBody($alert))
+                ->html($this->emailHtml($alert));
 
             if (false !== filter_var($from, FILTER_VALIDATE_EMAIL)) {
                 $email->from(new Address($from, (string) $this->parameters->get('mailer_from_name', 'Mautic')));

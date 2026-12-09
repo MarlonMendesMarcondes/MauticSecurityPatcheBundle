@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1
+
+- E-mail de alerta formatado: HTML com faixa de severidade (Crítico/Atenção),
+  detalhes em tabela, orientação de "o que fazer" por tipo de alerta e
+  versão em texto puro junto. Todo dado do atacante continua escapado.
+- Data e hora no fuso da instância (`default_timezone`), em vez de UTC. O
+  webhook ganha `data_hora_local` (o `data_hora` segue em UTC).
+- O link da instância fica num botão "Abrir o Mautic": o rastreamento de
+  cliques do envio reescreve links e deixava a URL ilegível no corpo.
+
 ## 0.8.0
 
 - Responsável pela instância: card do plugin na página de Plugins com o

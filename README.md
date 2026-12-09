@@ -26,7 +26,7 @@ Cada recusa gera um alerta (ver abaixo) com motivo, arquivo, rota e IP.
 **Alertas.** Todo alerta é gravado no log do Mautic. Fora da janela de
 repetição, também avisa **só o responsável pela instância**: o e-mail
 informado no card do plugin (Configurações → Plugins → Mautic Security
-Patche). Ele recebe um e-mail em texto puro, enviado pelo mailer da
+Patche). Ele recebe um e-mail (HTML com a hora no fuso da instância), enviado pelo mailer da
 própria instância, e uma notificação no sino se tiver usuário com esse
 e-mail na instância. Os outros admins nunca são avisados, para o alerta não
 virar alarme geral. Sem responsável no card, fica só o log. Se configurado,

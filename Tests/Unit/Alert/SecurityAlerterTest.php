@@ -153,13 +153,15 @@ class SecurityAlerterTest extends TestCase
         $this->assertSame('enviado', $result['email']);
     }
 
-    public function testEmailEhSoTextoComAssuntoDaInstancia(): void
+    public function testEmailTemHtmlETextoComAssuntoDaInstancia(): void
     {
         $this->alerter()->alert($this->alert());
 
-        $this->assertNull($this->sentEmails[0]->getHtmlBody());
-        $this->assertStringContainsString('arquivo: <img src=x onerror=alert(1)>.php', (string) $this->sentEmails[0]->getTextBody());
-        $this->assertSame('[Alerta de segurança] Upload recusado — mkt.exemplo.com.br', $this->sentEmails[0]->getSubject());
+        $email = $this->sentEmails[0];
+        $this->assertSame('[Segurança · Crítico] Upload recusado — mkt.exemplo.com.br', $email->getSubject());
+        $this->assertStringContainsString('arquivo: <img src=x onerror=alert(1)>.php', (string) $email->getTextBody());
+        $this->assertStringNotContainsString('<img', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('Abrir o Mautic', (string) $email->getHtmlBody());
     }
 
     public function testSinoDesligadoMantemOEmail(): void
@@ -185,6 +187,7 @@ class SecurityAlerterTest extends TestCase
         $this->assertSame('upload_blocked', $payload['tipo']);
         $this->assertSame('1.2.3.4', $payload['detalhes']['ip']);
         $this->assertSame('MauticSecurityPatcheBundle 0.8.0', $payload['plugin']);
+        $this->assertArrayHasKey('data_hora_local', $payload);
     }
 
     public function testNotificacaoEscapaDadosDoAtacante(): void
