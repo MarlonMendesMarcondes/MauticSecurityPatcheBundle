@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+- Autoteste de exposição (`mautic:security:selftest`, para o cron): pede ao
+  próprio site, pela URL pública, `.env`, `.env.local`, `.env.prod.local`,
+  `.git/HEAD`, `.git/config`, `config/local.php` e `app/config/local.php`
+  (exposto só se o conteúdo bater com o do arquivo), e cria um `.php`
+  temporário em `var/logs`, `media/files` e `media/images` para ver se o
+  servidor executa PHP ali (no log, servir como texto também conta). Gera
+  alerta se algo estiver exposto ou se o site não responder.
+- Parâmetros `security_selftest_base_url` e `security_selftest_resolve_ip`
+  para servidores que não alcançam o próprio domínio.
+
 ## 0.3.0
 
 - Canal de alertas: cada alerta vai para o log do Mautic, vira notificação

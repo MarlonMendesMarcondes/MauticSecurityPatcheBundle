@@ -19,6 +19,7 @@
             <directory>EventListener</directory>
             <directory>Alert</directory>
             <directory>Command</directory>
+            <directory>SelfTest</directory>
         </include>
     </source>
 </phpunit>

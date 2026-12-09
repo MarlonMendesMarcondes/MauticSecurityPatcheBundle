@@ -7,8 +7,9 @@ parameters:
         - EventListener
         - Alert
         - Command
-        - DependencyInjection
+        - SelfTest
         - DTO
+        - DependencyInjection
     bootstrapFiles:
         - /var/www/html/vendor/autoload.php
     tmpDir: /tmp/phpstan-mautic-security-patche
