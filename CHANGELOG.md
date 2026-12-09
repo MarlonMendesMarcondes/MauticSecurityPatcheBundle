@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Conferência de admins (`mautic:security:admins`, para o cron): compara os
+  admins ativos com a última lista. Admin novo sem registro no `audit_log`
+  (inserido ou promovido direto no banco) gera alerta crítico; admin novo
+  criado pela tela gera aviso com quem criou e o IP; hash de senha de admin
+  alterado gera aviso. Na primeira conferência, alerta os admins dos
+  últimos 90 dias sem registro de criação. Parâmetro
+  `security_admin_watch_ignore` para contas de integração criadas por script.
+
 ## 0.6.0
 
 - SessionGuard: no login, grava fora do armazenamento de sessões do PHP qual

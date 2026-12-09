@@ -10,6 +10,7 @@ parameters:
         - SelfTest
         - Scan
         - Session
+        - Admin
         - DTO
         - DependencyInjection
     bootstrapFiles:

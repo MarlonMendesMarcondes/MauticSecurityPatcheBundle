@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautic Security Patche',
     'description' => 'Proteções contra execução de código e detecção de invasão: log sem tags PHP, bloqueio de upload de PHP, autoteste de exposição e alertas.',
-    'version'     => '0.6.0',
+    'version'     => '0.7.0',
     'author'      => 'Educa Insights',
 
     'parameters' => [
@@ -34,5 +34,9 @@ return [
         // true = sessão sem vínculo (aberta antes do plugin) também é derrubada, o que força
         // um novo login de todos. false = a sessão é vinculada na primeira requisição.
         'security_session_strict' => false,
+
+        // Conferência de admins (mautic:security:admins): usuários que não entram na conferência
+        // (ex.: contas de integração criadas por script, sem registro no audit_log).
+        'security_admin_watch_ignore' => [],
     ],
 ];

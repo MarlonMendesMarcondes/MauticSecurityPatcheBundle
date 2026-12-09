@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Mautic\CoreBundle\DependencyInjection\MauticCoreExtension;
+use MauticPlugin\MauticSecurityPatcheBundle\Admin\AdminWatch;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\AlertThrottle;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\SessionGuardSubscriber;
@@ -59,4 +60,7 @@ return function (ContainerConfigurator $configurator): void {
     $services->set(SessionGuardSubscriber::class)
         ->arg('$logger', service('monolog.logger.mautic'))
         ->arg('$alerters', service_locator([SecurityAlerter::class => service(SecurityAlerter::class)]));
+
+    $services->set(AdminWatch::class)
+        ->arg('$stateDir', '%kernel.project_dir%/var/security-patche');
 };

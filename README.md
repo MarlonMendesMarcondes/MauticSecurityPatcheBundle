@@ -91,6 +91,25 @@ Com `security_session_strict = true`, elas são derrubadas (todos fazem login
 de novo uma vez). Não cobre cookie "lembrar de mim" forjado com a
 `rememberme_key` vazada: isso só se resolve trocando a chave e as senhas.
 
+**Conferência de admins.** O comando `mautic:security:admins` compara os
+admins ativos com a última lista conhecida (guardada em
+`var/security-patche/admins.json`, só com uma impressão digital do hash):
+
+- admin novo **sem registro no `audit_log`** (criação ou alteração do usuário
+  ou do perfil desde a última conferência) = inserido ou promovido direto no
+  banco: **alerta crítico**, saída `1`;
+- admin novo criado pela tela: aviso, com quem criou e o IP;
+- hash da senha de um admin mudou: aviso. O Mautic não registra troca de
+  senha no `audit_log`, então redefinição legítima também gera esse aviso.
+
+Na primeira conferência, alerta os admins adicionados nos últimos 90 dias sem
+nenhum registro de criação. Para o cron, a cada 15 minutos:
+
+    */15 * * * * php /caminho/bin/console mautic:security:admins
+
+Contas de integração criadas por script (sem registro no `audit_log`) entram
+em `security_admin_watch_ignore`.
+
 O plugin não substitui a regra no servidor web que bloqueia `var/`, `.env`,
 `.git` e PHP em `media/`. Ele é uma segunda barreira.
 
@@ -110,6 +129,7 @@ Configuração (em `config/local.php`, todas opcionais):
 | `security_alert_notify_admins` | `true` | Notificação no Mautic para cada admin ativo. |
 | `security_session_guard` | `true` | Liga o SessionGuard. |
 | `security_session_strict` | `false` | `true` = sessão sem vínculo (aberta antes do plugin) também é derrubada. |
+| `security_admin_watch_ignore` | `[]` | Usuários que a conferência de admins ignora (ex.: contas de integração criadas por script). |
 | `security_selftest_base_url` | vazio | URL que o autoteste usa. Vazio = `site_url`. |
 | `security_scan_ignore` | `[]` | Caminhos, relativos à raiz do Mautic, que a varredura não aponta (exceção conferida à mão). |
 | `security_selftest_resolve_ip` | vazio | IP para onde o autoteste resolve o host (ex.: `127.0.0.1`), quando o servidor não alcança o próprio domínio. |

@@ -22,7 +22,7 @@ quem já está dentro.
 | 4 | Autoteste de exposição | detecta | ✅ feito (0.4.0) |
 | 5 | Varredura de PHP em pastas públicas | detecta | ✅ feito (0.5.0) |
 | 6 | Vínculo de sessão (SessionGuard) | detecta e bloqueia | ✅ feito (0.6.0) |
-| 7 | Admin criado fora da tela | detecta | ⏳ próxima |
+| 7 | Admin criado fora da tela | detecta | ✅ feito (0.7.0) |
 | 8 | Integridade do código (app/, plugins/, vendor/) | detecta | 💡 ideia |
 
 ### Fase 1 — Log sem tag PHP ✅
@@ -133,11 +133,24 @@ quem já está dentro.
   admin): sem o SessionGuard o dashboard abriu como a vítima; com ele, 302
   para o login, log crítico e notificação para os admins.
 
-### Fase 7 — Admin criado fora da tela
+### Fase 7 — Admin criado fora da tela ✅
 
-- Comando no cron compara os admins atuais com a última lista conhecida.
-- Admin novo sem criação registrada pelo Mautic (audit log) gera alerta.
-- Pega usuário inserido direto no banco.
+- `Admin/AdminDirectory` (DBAL direto, respeita `MAUTIC_TABLE_PREFIX`) +
+  `Admin/AdminWatch` + comando `mautic:security:admins` (cron).
+- Admin novo sem `audit_log` de criação/alteração do usuário ou do perfil
+  desde a última conferência: `admin_added_outside_ui` (crítico).
+- Admin novo com registro: `admin_added` (aviso, com autor e IP).
+- Impressão digital do hash mudou: `admin_password_changed` (aviso). Fato
+  verificado: `User::setPassword` não marca alteração, então redefinição de
+  senha pela tela não entra no `audit_log` e não dá para separar do banco.
+- Primeira conferência: grava a lista e alerta admins dos últimos 90 dias sem
+  nenhum registro de criação (pegaria o `pentest`, criado em 30/10).
+- Estado em `var/security-patche/admins.json` (0600), só com os 16 primeiros
+  caracteres do sha256 do hash.
+- Teste real: admin inserido por SQL = crítico, saída 1; admin com
+  `audit_log` de criação = aviso com autor e IP; hash alterado = aviso;
+  rodada seguinte sem mudança = nada; primeira conferência com intruso
+  recente = crítico.
 
 ### Fase 8 — Integridade do código (ideia)
 
