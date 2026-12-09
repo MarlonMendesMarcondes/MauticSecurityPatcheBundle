@@ -16,8 +16,8 @@ conferido antes de chegar ao controller, inclusive em formulários públicos. O
 gerenciador de arquivos do GrapesJS, por exemplo, grava qualquer arquivo sem
 checar a extensão. O plugin recusa com HTTP 415:
 
-- extensão executável em qualquer parte do nome (`x.php`, `x.php.jpg`,
-  `x.PhP`, `.phtml`, `.phar` etc.);
+- extensão executável no fim do nome (`x.php`, `x.PhP`, `.phtml`, `.phar`,
+  `.sh` etc.) ou da família PHP no meio (`x.php.jpg`);
 - `.htaccess`, `.user.ini` e afins;
 - conteúdo com `<?php`, mesmo com extensão de imagem.
 
@@ -61,6 +61,25 @@ inacessível. Para o cron, a cada hora:
 
     0 * * * * php /caminho/bin/console mautic:security:selftest
 
+**Varredura de arquivos suspeitos.** O comando `mautic:security:scan` procura
+no disco o que um invasor deixa para trás:
+
+- arquivo executável em `media/`, `themes/`, `translations/` e `var/` (fora
+  do cache);
+- `.php` na raiz que não seja do Mautic (`index.php`, `autoload.php`...);
+- `.user.ini` ou `php.ini` em qualquer lugar da raiz pública;
+- `.htaccess` em pasta de conteúdo que libere execução (os que o Mautic
+  distribui em `translations/` e `media/images/` são aceitos enquanto não
+  forem alterados para liberar PHP);
+- nas pastas de log: `.php` que não seja log do Mautic e **log com código PHP
+  injetado** (logs gravados antes deste plugin continuam executáveis se o
+  servidor web servir a pasta).
+
+Não apaga nem move nada: lista, alerta e sai com `1`. Não confere `app/`,
+`plugins/`, `vendor/`, `bin/` nem `config/`. Para o cron, a cada 15 minutos:
+
+    */15 * * * * php /caminho/bin/console mautic:security:scan
+
 O plugin não substitui a regra no servidor web que bloqueia `var/`, `.env`,
 `.git` e PHP em `media/`. Ele é uma segunda barreira.
 
@@ -79,6 +98,7 @@ Configuração (em `config/local.php`, todas opcionais):
 | `security_alert_throttle_minutes` | `360` | Mesmo alerta (tipo + chave, ex.: upload do mesmo IP) sai no máximo uma vez nesse intervalo. `0` = sem limite. |
 | `security_alert_notify_admins` | `true` | Notificação no Mautic para cada admin ativo. |
 | `security_selftest_base_url` | vazio | URL que o autoteste usa. Vazio = `site_url`. |
+| `security_scan_ignore` | `[]` | Caminhos, relativos à raiz do Mautic, que a varredura não aponta (exceção conferida à mão). |
 | `security_selftest_resolve_ip` | vazio | IP para onde o autoteste resolve o host (ex.: `127.0.0.1`), quando o servidor não alcança o próprio domínio. |
 
 Depois de mudar, limpe o cache e teste os canais:

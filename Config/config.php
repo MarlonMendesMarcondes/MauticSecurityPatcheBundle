@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautic Security Patche',
     'description' => 'Proteções contra execução de código e detecção de invasão: log sem tags PHP, bloqueio de upload de PHP, autoteste de exposição e alertas.',
-    'version'     => '0.4.0',
+    'version'     => '0.5.0',
     'author'      => 'Educa Insights',
 
     'parameters' => [
@@ -24,5 +24,9 @@ return [
         // IP para onde o autoteste resolve o host do site (ex.: 127.0.0.1), quando o
         // servidor não alcança o próprio domínio público. Vazio = DNS normal.
         'security_selftest_resolve_ip' => '',
+
+        // Varredura (mautic:security:scan): caminhos, relativos à raiz do Mautic,
+        // que não devem ser apontados (ex.: um arquivo legítimo conferido à mão).
+        'security_scan_ignore' => [],
     ],
 ];

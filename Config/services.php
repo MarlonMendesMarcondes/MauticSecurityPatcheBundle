@@ -7,6 +7,7 @@ use MauticPlugin\MauticSecurityPatcheBundle\Alert\AlertThrottle;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\UploadGuardSubscriber;
 use MauticPlugin\MauticSecurityPatcheBundle\Log\PhpTagLogProcessor;
+use MauticPlugin\MauticSecurityPatcheBundle\Scan\PublicPhpScanner;
 use MauticPlugin\MauticSecurityPatcheBundle\SelfTest\ExposureSelfTest;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -42,6 +43,10 @@ return function (ContainerConfigurator $configurator): void {
         ->arg('$pluginVersion', (require __DIR__.'/config.php')['version']);
 
     $services->set(ExposureSelfTest::class)
+        ->arg('$applicationDir', '%mautic.application_dir%')
+        ->arg('$logsDir', '%kernel.logs_dir%');
+
+    $services->set(PublicPhpScanner::class)
         ->arg('$applicationDir', '%mautic.application_dir%')
         ->arg('$logsDir', '%kernel.logs_dir%');
 };

@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticSecurityPatcheBundle\Upload;
 
+use MauticPlugin\MauticSecurityPatcheBundle\Scan\PhpTagDetector;
+
 /**
  * Decide se um arquivo enviado pode ser aceito.
  *
  * Recusa:
- * - nome com extensão executável em qualquer parte ("x.php", "x.php.jpg",
- *   "x.PhP"), porque alguns servidores executam pelo primeiro sufixo;
+ * - nome com extensão executável no fim ("x.php", "x.PhP", "x.sh") ou com
+ *   extensão da família PHP no meio ("x.php.jpg"), porque o Apache com
+ *   AddHandler executa pelo sufixo do meio. No meio, só a família PHP conta:
+ *   "elfinder.pl.js" (polonês) e "relatorio.inc.pdf" são nomes legítimos;
  * - arquivos de configuração do servidor (".htaccess", ".user.ini");
  * - conteúdo com "<?php", mesmo com extensão de imagem (arquivo poliglota).
  *
@@ -25,10 +29,15 @@ final class UploadInspector
         'cgi', 'pl', 'py', 'sh', 'asp', 'aspx', 'jsp', 'shtml',
     ];
 
+    // Sufixos que, no meio do nome, ainda fazem o Apache executar o arquivo como PHP.
+    public const PHP_FAMILY = [
+        'php', 'php2', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8',
+        'phtml', 'pht', 'phar', 'phps', 'pgif', 'hphp',
+    ];
+
     public const BLOCKED_NAMES = ['.htaccess', '.htpasswd', '.user.ini', 'php.ini', 'web.config'];
 
-    private const PHP_TAG     = '<?php';
-    private const CHUNK_BYTES = 1048576;
+    private const PHP_TAG = '<?php';
 
     /**
      * @return string|null motivo da recusa, ou null se o arquivo pode seguir
@@ -41,7 +50,7 @@ final class UploadInspector
             return $reason;
         }
 
-        if (null !== $path && '' !== $path && is_file($path) && $this->containsPhpTag($path)) {
+        if (null !== $path && '' !== $path && is_file($path) && PhpTagDetector::fileContains($path, [self::PHP_TAG])) {
             return 'conteúdo com código PHP';
         }
 
@@ -61,48 +70,22 @@ final class UploadInspector
         $parts = explode('.', $name);
         array_shift($parts);
 
+        if ([] === $parts) {
+            return null;
+        }
+
+        $last = array_pop($parts);
+
+        if (in_array($last, self::BLOCKED_EXTENSIONS, true)) {
+            return sprintf('extensão executável (.%s)', $last);
+        }
+
         foreach ($parts as $part) {
-            if (in_array($part, self::BLOCKED_EXTENSIONS, true)) {
+            if (in_array($part, self::PHP_FAMILY, true)) {
                 return sprintf('extensão executável (.%s)', $part);
             }
         }
 
         return null;
-    }
-
-    /**
-     * Lê o arquivo em blocos, com sobreposição para não perder a tag partida
-     * entre dois blocos.
-     */
-    private function containsPhpTag(string $path): bool
-    {
-        $handle = @fopen($path, 'rb');
-
-        if (false === $handle) {
-            return false;
-        }
-
-        $overlap = strlen(self::PHP_TAG) - 1;
-        $tail    = '';
-
-        try {
-            while (!feof($handle)) {
-                $chunk = fread($handle, self::CHUNK_BYTES);
-
-                if (false === $chunk || '' === $chunk) {
-                    break;
-                }
-
-                if (false !== stripos($tail.$chunk, self::PHP_TAG)) {
-                    return true;
-                }
-
-                $tail = substr($chunk, -$overlap);
-            }
-        } finally {
-            fclose($handle);
-        }
-
-        return false;
     }
 }

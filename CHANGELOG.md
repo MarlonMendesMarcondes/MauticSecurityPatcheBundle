@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+- Varredura de arquivos suspeitos (`mautic:security:scan`, para o cron):
+  arquivo executável em `media/`, `themes/`, `translations/` e `var/` (fora do
+  cache); `.php` na raiz que não seja do Mautic; `.user.ini`/`php.ini` em
+  qualquer lugar da raiz pública; `.htaccess` em pasta de conteúdo que libere
+  execução (os que o Mautic distribui são aceitos enquanto não forem
+  alterados); nas pastas de log, `.php` que não seja log e log com código PHP
+  injetado. Só lista e alerta, não apaga nada. Parâmetro
+  `security_scan_ignore` para exceções conferidas à mão.
+- Correção: na extensão dupla, só a família PHP conta no meio do nome
+  (`x.php.jpg`). `elfinder.pl.js` (tradução polonesa que vem com o Mautic) e
+  `relatorio.inc.pdf` eram recusados no upload.
+
 ## 0.4.0
 
 - Autoteste de exposição (`mautic:security:selftest`, para o cron): pede ao

@@ -8,6 +8,7 @@ parameters:
         - Alert
         - Command
         - SelfTest
+        - Scan
         - DTO
         - DependencyInjection
     bootstrapFiles:

@@ -20,6 +20,7 @@
             <directory>Alert</directory>
             <directory>Command</directory>
             <directory>SelfTest</directory>
+            <directory>Scan</directory>
         </include>
     </source>
 </phpunit>

@@ -20,9 +20,10 @@ quem já está dentro.
 | 2 | Upload sem PHP (todas as rotas, inclusive formulários) | impede | ✅ feito (0.2.0) |
 | 3 | Canal de alertas (notificação no Mautic + webhook) | base das fases 4 a 7 | ✅ feito (0.3.0) |
 | 4 | Autoteste de exposição | detecta | ✅ feito (0.4.0) |
-| 5 | Varredura de PHP em pastas públicas | detecta | ⏳ próxima |
-| 6 | Vínculo de sessão (SessionGuard) | detecta e bloqueia | 📋 planejada |
+| 5 | Varredura de PHP em pastas públicas | detecta | ✅ feito (0.5.0) |
+| 6 | Vínculo de sessão (SessionGuard) | detecta e bloqueia | ⏳ próxima |
 | 7 | Admin criado fora da tela | detecta | 📋 planejada |
+| 8 | Integridade do código (app/, plugins/, vendor/) | detecta | 💡 ideia |
 
 ### Fase 1 — Log sem tag PHP ✅
 
@@ -85,12 +86,28 @@ quem já está dentro.
   pasta", saída 1, alerta para os admins, segunda rodada agrupada; nenhum
   arquivo de teste ficou para trás.
 
-### Fase 5 — Varredura de PHP em pastas públicas
+### Fase 5 — Varredura de PHP em pastas públicas ✅
 
-- Comando `mautic:security:scan`, para rodar no cron.
-- Alerta para `.php` em `media/`, em `var/` (fora do cache do Twig e do
-  Symfony) e na raiz, fora dos arquivos do Mautic.
-- Guarda o que já foi visto para alertar só os arquivos novos.
+- `Scan/PublicPhpScanner` + comando `mautic:security:scan` (cron).
+- Uma passada pela raiz pública (pula `var/cache`, `node_modules`, `.git` e
+  links): executável em `media/`, `themes/`, `translations/`, `var/`; `.php`
+  na raiz fora de `index.php`/`autoload.php`/`index_dev.php`/`upgrade.php`;
+  `.user.ini`/`php.ini` em qualquer pasta; `.htaccess` de pasta de conteúdo
+  que libere execução.
+- Pastas de log (`log_path` e `kernel.logs_dir`, dentro ou fora da raiz):
+  `.php` que não seja log e log com `<?php`/`<?=` (envenenado antes da fase 1).
+- Arquivo do autoteste (`msec-selftest-*.php`) só é ignorado nos primeiros
+  2 minutos.
+- Alerta com chave = conjunto de arquivos: arquivo novo alerta na hora; o
+  mesmo conjunto volta a alertar a cada janela enquanto não for resolvido.
+- `Scan/PhpTagDetector` passou a ser usado também pelo guarda de upload.
+- Achado no teste real: `media/bundles/fmelfinder/js/i18n/elfinder.pl.js`
+  (polonês) era apontado; a regra de extensão dupla passou a olhar só a
+  família PHP no meio do nome, o que corrigiu também o upload.
+- Teste real: Mautic local limpo = nada; com `fwd.php`, `shell.php.jpg`,
+  `.user.ini`, `zz_probe.php` e `.htaccess` com `AddHandler` plantados = todos
+  apontados; o log com a injeção feita antes do plugin = "log com código PHP
+  injetado". Varredura completa em 0,7 s.
 
 ### Fase 6 — Vínculo de sessão (SessionGuard)
 
@@ -104,6 +121,12 @@ quem já está dentro.
 - Comando no cron compara os admins atuais com a última lista conhecida.
 - Admin novo sem criação registrada pelo Mautic (audit log) gera alerta.
 - Pega usuário inserido direto no banco.
+
+### Fase 8 — Integridade do código (ideia)
+
+- Lista de referência (hash) de `app/`, `plugins/` e `vendor/` gerada no
+  deploy; alerta quando um arquivo muda ou aparece fora de um deploy.
+- Pega webshell escondido em código legítimo, que a fase 5 não olha.
 
 ## Como testar cada fase
 

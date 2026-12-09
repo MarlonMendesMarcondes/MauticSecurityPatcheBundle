@@ -42,6 +42,7 @@ class UploadInspectorTest extends TestCase
         yield 'phar'                => ['x.phar'];
         yield 'php7'                => ['x.php7'];
         yield 'extensão dupla'      => ['foto.php.jpg'];
+        yield 'phtml no meio'       => ['foto.phtml.png'];
         yield 'ponto no fim'        => ['shell.php.'];
         yield 'espaço no fim'       => ['shell.php '];
         yield 'caminho no nome'     => ['../../media/files/x.php'];
@@ -68,6 +69,9 @@ class UploadInspectorTest extends TestCase
         yield 'nome com php no meio' => ['phpfoto.jpg'];
         yield 'svg'                  => ['logo.svg'];
         yield 'tema zip'             => ['tema.zip'];
+        yield 'tradução polonesa'    => ['elfinder.pl.js'];
+        yield 'inc no meio'          => ['relatorio.inc.pdf'];
+        yield 'sh no meio'           => ['backup.sh.txt'];
     }
 
     #[DataProvider('nomesAceitos')]
