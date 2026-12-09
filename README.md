@@ -103,7 +103,8 @@ admins ativos com a última lista conhecida (guardada em
   senha no `audit_log`, então redefinição legítima também gera esse aviso.
 
 Na primeira conferência, alerta os admins adicionados nos últimos 90 dias sem
-nenhum registro de criação. Para o cron, a cada 15 minutos:
+autor (`created_by`, preenchido pelo Mautic na criação pela tela ou pela API)
+e sem registro de criação no `audit_log`. Para o cron, a cada 15 minutos:
 
     */15 * * * * php /caminho/bin/console mautic:security:admins
 

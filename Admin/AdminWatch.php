@@ -21,7 +21,11 @@ use MauticPlugin\MauticSecurityPatcheBundle\DTO\SecurityAlert;
  *
  * Na primeira conferência não há lista anterior: grava a lista e alerta os
  * admins adicionados nos últimos BASELINE_DAYS dias sem nenhum registro de
- * criação, para não engolir um invasor que já esteja lá.
+ * criação, para não engolir um invasor que já esteja lá. Como a limpeza de
+ * manutenção do Mautic apaga o audit_log antigo (ex.: 30 dias), aqui também
+ * vale o users.created_by_user, que o Mautic preenche na criação pela tela ou
+ * pela API e que fica vazio num INSERT direto. Nas conferências seguintes o
+ * audit_log é recente e continua sendo exigido.
  */
 class AdminWatch
 {
@@ -113,12 +117,12 @@ class AdminWatch
         $suspect = [];
 
         foreach ($current as $id => $admin) {
-            if (null === $admin['date_added'] || $admin['date_added'] < $limit) {
+            if (null === $admin['date_added'] || $admin['date_added'] < $limit || null !== ($admin['created_by'] ?? null)) {
                 continue;
             }
 
             if (null === $this->directory->auditTrail($id, (int) $admin['role_id'], null)) {
-                $suspect[$this->label($id, $admin)] = sprintf('adicionado em %s UTC, sem registro de criação no audit_log', $admin['date_added']);
+                $suspect[$this->label($id, $admin)] = sprintf('adicionado em %s UTC, sem autor (created_by) e sem registro de criação no audit_log', $admin['date_added']);
             }
         }
 

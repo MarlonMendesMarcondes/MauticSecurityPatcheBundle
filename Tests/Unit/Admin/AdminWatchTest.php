@@ -46,9 +46,9 @@ class AdminWatchTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function admin(string $username, string $added, string $password = 'hash-a'): array
+    private function admin(string $username, string $added, string $password = 'hash-a', ?string $createdBy = null): array
     {
-        return ['username' => $username, 'email' => $username.'@exemplo.com.br', 'role_id' => 1, 'role' => 'Administrador', 'password_fingerprint' => substr(hash('sha256', $password), 0, 16), 'date_added' => $added];
+        return ['username' => $username, 'email' => $username.'@exemplo.com.br', 'role_id' => 1, 'role' => 'Administrador', 'password_fingerprint' => substr(hash('sha256', $password), 0, 16), 'date_added' => $added, 'created_by' => $createdBy];
     }
 
     private function watch(): AdminWatch
@@ -92,6 +92,27 @@ class AdminWatchTest extends TestCase
         $this->assertSame('admin_added_outside_ui', $alerts[0]->type);
         $this->assertSame(SecurityAlert::SEVERITY_CRITICAL, $alerts[0]->severity);
         $this->assertArrayHasKey('pentest (id 13, pentest@exemplo.com.br)', $alerts[0]->details);
+    }
+
+    public function testPrimeiraConferenciaAceitaAdminComAutorMesmoSemAuditLog(): void
+    {
+        // Criado pela API em outubro; a limpeza do Mautic já apagou o audit_log daquela época.
+        $this->admins[12] = $this->admin('tagsilva', '2026-10-22 20:22:18', 'hash-a', 'Marlon Mendes');
+        $this->admins[13] = $this->admin('pentest', '2026-10-30 20:41:30');
+
+        $alerts = $this->check('2026-12-09 12:00:00')['alerts'];
+
+        $this->assertCount(1, $alerts);
+        $this->assertSame(['pentest (id 13, pentest@exemplo.com.br)'], array_keys($alerts[0]->details));
+    }
+
+    public function testDepoisDaPrimeiraConferenciaAutorSemAuditLogAindaEhCritico(): void
+    {
+        $this->check('2026-12-09 12:00:00');
+        // Um INSERT pode preencher created_by_user; o audit_log recente é que vale aqui.
+        $this->admins[14] = $this->admin('disfarcado', '2026-12-09 12:05:00', 'hash-a', 'Marlon Mendes');
+
+        $this->assertSame('admin_added_outside_ui', $this->check('2026-12-09 12:15:00')['alerts'][0]->type);
     }
 
     public function testAdminInseridoNoBancoGeraAlertaCritico(): void

@@ -19,12 +19,12 @@ class AdminDirectory
     /**
      * Admins ativos.
      *
-     * @return array<int, array{username: string, email: string, role_id: int, role: string, password_fingerprint: string, date_added: ?string}>
+     * @return array<int, array{username: string, email: string, role_id: int, role: string, password_fingerprint: string, date_added: ?string, created_by: ?string}>
      */
     public function activeAdmins(): array
     {
         $rows = $this->connection->fetchAllAssociative(sprintf(
-            'SELECT u.id, u.username, u.email, u.password, u.date_added, r.id AS role_id, r.name AS role
+            'SELECT u.id, u.username, u.email, u.password, u.date_added, u.created_by_user, r.id AS role_id, r.name AS role
                FROM %1$susers u JOIN %1$sroles r ON r.id = u.role_id
               WHERE r.is_admin = 1 AND u.is_published = 1',
             $this->prefix()
@@ -41,6 +41,8 @@ class AdminDirectory
                 // Só a impressão digital do hash vai para o estado em disco.
                 'password_fingerprint' => substr(hash('sha256', (string) $row['password']), 0, 16),
                 'date_added'           => null === $row['date_added'] ? null : (string) $row['date_added'],
+                // Preenchido pelo Mautic na criação pela tela ou pela API; vazio em INSERT direto.
+                'created_by'           => null === $row['created_by_user'] || '' === $row['created_by_user'] ? null : (string) $row['created_by_user'],
             ];
         }
 

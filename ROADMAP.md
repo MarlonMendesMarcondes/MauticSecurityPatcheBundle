@@ -150,6 +150,10 @@ quem já está dentro.
   senha pela tela não entra no `audit_log` e não dá para separar do banco.
 - Primeira conferência: grava a lista e alerta admins dos últimos 90 dias sem
   nenhum registro de criação (pegaria o `pentest`, criado em 30/10).
+- 0.7.2, primeira instalação em produção: o `audit_log` só guardava 30 dias
+  (limpeza de manutenção) e 3 admins criados pela API em outubro foram
+  apontados. Na primeira conferência passa a valer também o
+  `users.created_by_user` (vazio num INSERT direto, como o do `pentest`).
 - Estado em `var/security-patche/admins.json` (0600), só com os 16 primeiros
   caracteres do sha256 do hash.
 - Teste real: admin inserido por SQL = crítico, saída 1; admin com

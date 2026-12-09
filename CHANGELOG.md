@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.2
+
+- Conferência de admins: na primeira conferência, admin com autor
+  (`users.created_by_user`, preenchido pelo Mautic na criação pela tela ou
+  pela API) não é apontado. A limpeza de manutenção do Mautic apaga o
+  `audit_log` antigo (30 dias em produção), e admins criados pela API em
+  outubro eram apontados por engano. Nas conferências seguintes o
+  `audit_log` recente continua sendo exigido.
+
 ## 0.7.1
 
 - Varredura: corrige falsos positivos encontrados na primeira instalação em
