@@ -3,6 +3,8 @@ parameters:
     level: 8
     paths:
         - Log
+        - Upload
+        - EventListener
         - DependencyInjection
     bootstrapFiles:
         - /var/www/html/vendor/autoload.php
