@@ -1,0 +1,9 @@
+# Análise estática do plugin. Rode dentro do container (ver README, "Desenvolvimento").
+parameters:
+    level: 8
+    paths:
+        - Log
+        - DependencyInjection
+    bootstrapFiles:
+        - /var/www/html/vendor/autoload.php
+    tmpDir: /tmp/phpstan-mautic-security-patche
