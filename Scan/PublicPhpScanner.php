@@ -14,8 +14,9 @@ use MauticPlugin\MauticSecurityPatcheBundle\Upload\UploadInspector;
  * - arquivo executável (.php, .phtml, .phar...) em pastas de conteúdo: media/,
  *   themes/, translations/ e var/ (fora do cache), quando estão na raiz pública;
  * - .php na raiz pública que não seja do Mautic;
- * - .user.ini / php.ini em qualquer lugar da raiz pública (auto_prepend_file
- *   faz o PHP carregar código do invasor em toda requisição);
+ * - .user.ini em qualquer lugar da raiz pública (auto_prepend_file faz o PHP
+ *   carregar código do invasor em toda requisição) e php.ini fora de vendor/;
+ * - .htaccess em pasta de conteúdo que libere execução;
  * - na pasta de logs: .php que não seja log do Mautic e log com código PHP
  *   injetado (logs gravados antes do filtro da fase 1 continuam perigosos).
  *
@@ -24,19 +25,21 @@ use MauticPlugin\MauticSecurityPatcheBundle\Upload\UploadInspector;
  */
 class PublicPhpScanner
 {
-    public const ROOT_PHP_ALLOWED = ['index.php', 'autoload.php', 'index_dev.php', 'upgrade.php'];
+    // index.php/autoload.php e os arquivos de desenvolvimento que vêm no pacote do Mautic.
+    public const ROOT_PHP_ALLOWED = [
+        'index.php', 'autoload.php', 'index_dev.php', 'upgrade.php',
+        'ecs.php', 'rector.php', 'rector-older-symfony.php', 'phpstan-bootstrap.php',
+    ];
 
     private const CONTENT_DIRS  = ['media', 'themes', 'translations', 'var'];
-    private const SKIPPED_DIRS  = ['var/cache', 'node_modules', '.git'];
-    private const CONFIG_NAMES  = ['.user.ini', 'php.ini'];
+    // Caches compilados do Symfony e do Twig (milhares de .php legítimos).
+    private const SKIPPED_DIRS  = ['var/cache', 'var/tmp/twig', 'node_modules', '.git'];
     private const LOG_NAME      = '/^(mautic_)?(prod|dev|test)(-\d{4}-\d{2}-\d{2})?\.php$/';
     private const LOG_INJECTION = ['<?php', '<?='];
     private const SELFTEST_FILE = '/^msec-selftest-[0-9a-f]{16}\.php$/';
     private const SELFTEST_AGE  = 120;
 
     private const WEBSERVER_CONFIG = ['.htaccess', '.htpasswd', 'web.config'];
-    // .htaccess que o próprio Mautic distribui, para desligar o PHP nessas pastas.
-    private const KNOWN_HTACCESS = ['translations/.htaccess', 'media/images/.htaccess'];
     // Diretivas que ligam a execução ou liberam acesso: num .htaccess de pasta de conteúdo, só um invasor põe.
     private const ENABLING_DIRECTIVES = '/(AddHandler|AddType|SetHandler\s+(application|php|proxy)|php_(flag|value)\s+engine\s+on|Require\s+all\s+granted|Allow\s+from\s+all|auto_prepend|auto_append)/i';
 
@@ -116,7 +119,9 @@ class PublicPhpScanner
     {
         $name = $file->getFilename();
 
-        if (in_array(strtolower($name), self::CONFIG_NAMES, true)) {
+        // .user.ini vale em qualquer pasta (auto_prepend_file). php.ini por pasta só
+        // vale em CGI; em vendor/ aparece em configuração de Docker das bibliotecas.
+        if ('.user.ini' === strtolower($name) || ('php.ini' === strtolower($name) && !str_starts_with($relative, 'vendor/'))) {
             return 'configuração do PHP na raiz pública ('.$name.')';
         }
 
@@ -150,7 +155,7 @@ class PublicPhpScanner
         }
 
         if ($isWebConfig) {
-            return $this->classifyWebConfig($relative, $file->getPathname(), $area);
+            return $this->classifyWebConfig($file->getPathname(), $area);
         }
 
         $reason = $this->inspector->inspectName($name);
@@ -158,17 +163,18 @@ class PublicPhpScanner
         return null === $reason ? null : sprintf('%s em %s/', $reason, $area);
     }
 
-    private function classifyWebConfig(string $relative, string $path, string $area): ?string
+    /**
+     * O Mautic distribui .htaccess com "deny from all" ou que desligam o PHP
+     * (var/, media/files/, media/images/, translations/). Só é suspeito o que
+     * libera execução ou acesso.
+     */
+    private function classifyWebConfig(string $path, string $area): ?string
     {
         $content = (string) @file_get_contents($path, false, null, 0, 65536);
 
-        if (in_array($relative, self::KNOWN_HTACCESS, true) && 1 !== preg_match(self::ENABLING_DIRECTIVES, $content)) {
-            return null;
-        }
-
         return 1 === preg_match(self::ENABLING_DIRECTIVES, $content)
             ? sprintf('configuração do servidor web que libera execução em %s/', $area)
-            : sprintf('configuração do servidor web fora do lugar em %s/', $area);
+            : null;
     }
 
     /**

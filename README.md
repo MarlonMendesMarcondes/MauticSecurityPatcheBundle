@@ -65,12 +65,12 @@ inacessível. Para o cron, a cada hora:
 no disco o que um invasor deixa para trás:
 
 - arquivo executável em `media/`, `themes/`, `translations/` e `var/` (fora
-  do cache);
-- `.php` na raiz que não seja do Mautic (`index.php`, `autoload.php`...);
-- `.user.ini` ou `php.ini` em qualquer lugar da raiz pública;
-- `.htaccess` em pasta de conteúdo que libere execução (os que o Mautic
-  distribui em `translations/` e `media/images/` são aceitos enquanto não
-  forem alterados para liberar PHP);
+  dos caches `var/cache` e `var/tmp/twig`);
+- `.php` na raiz que não seja do Mautic (`index.php`, `autoload.php` e os
+  arquivos de desenvolvimento do pacote, como `ecs.php`);
+- `.user.ini` em qualquer lugar da raiz pública e `php.ini` fora de `vendor/`;
+- `.htaccess` em pasta de conteúdo que libere execução (os do Mautic, com
+  `deny from all` ou que desligam o PHP, não são apontados);
 - nas pastas de log: `.php` que não seja log do Mautic e **log com código PHP
   injetado** (logs gravados antes deste plugin continuam executáveis se o
   servidor web servir a pasta).

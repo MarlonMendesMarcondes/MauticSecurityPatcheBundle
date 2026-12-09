@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautic Security Patche',
     'description' => 'Proteções contra execução de código e detecção de invasão: log sem tags PHP, bloqueio de upload de PHP, autoteste de exposição e alertas.',
-    'version'     => '0.7.0',
+    'version'     => '0.7.1',
     'author'      => 'Educa Insights',
 
     'parameters' => [

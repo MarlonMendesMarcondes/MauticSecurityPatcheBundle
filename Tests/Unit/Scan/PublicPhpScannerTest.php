@@ -38,6 +38,14 @@ class PublicPhpScannerTest extends TestCase
         $this->put('translations/.htaccess', 'deny from all');
         $this->put('themes/blank/html/base.html.twig', '{{ x }}');
         $this->put('var/logs/prod-2026-12-07.php', "[2026-12-07] app.ERROR: falha comum\n");
+        // Encontrados numa instalação real do Mautic (falsos positivos da primeira versão).
+        $this->put('var/tmp/twig/ab/abcdef.php', '<?php class __TwigTemplate_x {}');
+        $this->put('ecs.php', '<?php');
+        $this->put('phpstan-bootstrap.php', '<?php');
+        $this->put('rector-older-symfony.php', '<?php');
+        $this->put('var/.htaccess', 'deny from all');
+        $this->put('media/files/.htaccess', 'deny from all');
+        $this->put('vendor/knplabs/gaufrette/docker/php/php.ini', 'memory_limit=1G');
     }
 
     protected function tearDown(): void
@@ -90,11 +98,12 @@ class PublicPhpScannerTest extends TestCase
         $this->put('themes/blank/x.php', '<?php');
         $this->put('var/tmp/x.php', '<?php');
         $this->put('app/config/.user.ini', 'auto_prepend_file=/tmp/x.php');
+        $this->put('media/php.ini', 'auto_prepend_file=/tmp/x.php');
 
         $found = $this->scan();
 
         $this->assertSame(
-            ['app/config/.user.ini', 'media/files/fwd.php', 'media/images/shell.php.jpg', 'media/x.phtml', 'themes/blank/x.php', 'var/tmp/x.php', 'zz_probe.php'],
+            ['app/config/.user.ini', 'media/files/fwd.php', 'media/images/shell.php.jpg', 'media/php.ini', 'media/x.phtml', 'themes/blank/x.php', 'var/tmp/x.php', 'zz_probe.php'],
             array_keys($found)
         );
         $this->assertStringContainsString('raiz', $found['zz_probe.php']);

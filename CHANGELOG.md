@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1
+
+- Varredura: corrige falsos positivos encontrados na primeira instalação em
+  produção. Pula o cache do Twig (`var/tmp/twig`, milhares de `.php`
+  compilados); aceita na raiz os arquivos de desenvolvimento do pacote do
+  Mautic (`ecs.php`, `rector-older-symfony.php`, `phpstan-bootstrap.php`);
+  `.htaccess` só é apontado se liberar execução (os do Mautic têm
+  `deny from all`); `php.ini` só fora de `vendor/`.
+
 ## 0.7.0
 
 - Conferência de admins (`mautic:security:admins`, para o cron): compara os

@@ -101,6 +101,11 @@ quem já está dentro.
 - Alerta com chave = conjunto de arquivos: arquivo novo alerta na hora; o
   mesmo conjunto volta a alertar a cada janela enquanto não for resolvido.
 - `Scan/PhpTagDetector` passou a ser usado também pelo guarda de upload.
+- 0.7.1, primeira instalação em produção: 27.941 achados falsos. Cache do
+  Twig em `var/tmp/twig` (27.935), arquivos de desenvolvimento do pacote na
+  raiz, `.htaccess` com `deny from all` e `php.ini` de Docker em `vendor/`.
+  Regras ajustadas; um webshell escondido em `var/tmp/twig` passa a não ser
+  visto (a pasta não é servida com o hardening).
 - Achado no teste real: `media/bundles/fmelfinder/js/i18n/elfinder.pl.js`
   (polonês) era apontado; a regra de extensão dupla passou a olhar só a
   família PHP no meio do nome, o que corrigiu também o upload.
