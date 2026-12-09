@@ -5,7 +5,10 @@ parameters:
         - Log
         - Upload
         - EventListener
+        - Alert
+        - Command
         - DependencyInjection
+        - DTO
     bootstrapFiles:
         - /var/www/html/vendor/autoload.php
     tmpDir: /tmp/phpstan-mautic-security-patche

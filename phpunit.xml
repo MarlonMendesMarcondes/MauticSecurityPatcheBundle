@@ -17,6 +17,8 @@
             <directory>Log</directory>
             <directory>Upload</directory>
             <directory>EventListener</directory>
+            <directory>Alert</directory>
+            <directory>Command</directory>
         </include>
     </source>
 </phpunit>

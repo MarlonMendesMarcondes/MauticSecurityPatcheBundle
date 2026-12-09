@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Canal de alertas: cada alerta vai para o log do Mautic, vira notificação
+  para todos os admins ativos e, se `security_alert_webhook_url` estiver
+  configurado, um POST JSON (com o header `X-Mautic-Security-Token`, se houver
+  token). O mesmo alerta sai no máximo uma vez por janela
+  (`security_alert_throttle_minutes`, padrão 360); o log registra todos.
+- Upload recusado passa a gerar alerta, agrupado por IP.
+- Comando `mautic:security:test-alert` para testar os canais.
+
 ## 0.2.0
 
 - Upload sem PHP: todo arquivo enviado ao Mautic, em qualquer rota (editor

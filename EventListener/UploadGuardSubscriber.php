@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticSecurityPatcheBundle\EventListener;
 
+use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
+use MauticPlugin\MauticSecurityPatcheBundle\DTO\SecurityAlert;
 use MauticPlugin\MauticSecurityPatcheBundle\Upload\UploadInspector;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -29,6 +32,7 @@ final class UploadGuardSubscriber implements EventSubscriberInterface
     public function __construct(
         private UploadInspector $inspector,
         private LoggerInterface $logger,
+        private ?ContainerInterface $alerters = null,
     ) {
     }
 
@@ -63,12 +67,39 @@ final class UploadGuardSubscriber implements EventSubscriberInterface
                 'ip'      => (string) $request->getClientIp(),
             ];
 
-            $this->logger->warning('MauticSecurityPatche: upload recusado', $details);
+            $this->raiseAlert($details);
 
             @unlink($file->getPathname());
             $event->setResponse($this->refusal($request));
 
             return;
+        }
+    }
+
+    /**
+     * @param array<string, string> $details
+     */
+    private function raiseAlert(array $details): void
+    {
+        if (null === $this->alerters) {
+            $this->logger->warning('MauticSecurityPatche: upload recusado', $details);
+
+            return;
+        }
+
+        try {
+            /** @var SecurityAlerter $alerter */
+            $alerter = $this->alerters->get(SecurityAlerter::class);
+            $alerter->alert(new SecurityAlert(
+                'upload_blocked',
+                'Upload de arquivo executável recusado',
+                $details,
+                SecurityAlert::SEVERITY_CRITICAL,
+                $details['ip']
+            ));
+        } catch (\Throwable $e) {
+            $this->logger->warning('MauticSecurityPatche: upload recusado', $details);
+            $this->logger->error('MauticSecurityPatche: falha ao gerar alerta de upload', ['erro' => $e->getMessage()]);
         }
     }
 

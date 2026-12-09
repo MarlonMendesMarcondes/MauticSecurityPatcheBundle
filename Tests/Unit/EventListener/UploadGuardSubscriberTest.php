@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MauticSecurityPatcheBundle\Tests\Unit\EventListener;
 
+use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
+use MauticPlugin\MauticSecurityPatcheBundle\DTO\SecurityAlert;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\UploadGuardSubscriber;
 use MauticPlugin\MauticSecurityPatcheBundle\Upload\UploadInspector;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,13 +29,13 @@ class UploadGuardSubscriberTest extends TestCase
     /**
      * @param array<mixed> $files
      */
-    private function handle(array $files, int $type = HttpKernelInterface::MAIN_REQUEST, ?LoggerInterface $logger = null): RequestEvent
+    private function handle(array $files, int $type = HttpKernelInterface::MAIN_REQUEST, ?LoggerInterface $logger = null, ?ContainerInterface $alerters = null): RequestEvent
     {
         $request = Request::create('/s/grapesjsbuilder/upload', 'POST', [], [], $files);
         $request->headers->set('X-Requested-With', 'XMLHttpRequest');
         $event   = new RequestEvent($this->createMock(HttpKernelInterface::class), $request, $type);
 
-        (new UploadGuardSubscriber(new UploadInspector(), $logger ?? $this->createMock(LoggerInterface::class)))->onKernelRequest($event);
+        (new UploadGuardSubscriber(new UploadInspector(), $logger ?? $this->createMock(LoggerInterface::class), $alerters))->onKernelRequest($event);
 
         return $event;
     }
@@ -72,4 +75,28 @@ class UploadGuardSubscriberTest extends TestCase
         $this->assertFalse($event->hasResponse());
     }
 
+    public function testRecusaGeraAlertaAgrupadoPorIp(): void
+    {
+        $alerter = $this->createMock(SecurityAlerter::class);
+        $alerter->expects($this->once())->method('alert')->with($this->callback(
+            fn (SecurityAlert $a): bool => 'upload_blocked' === $a->type && '127.0.0.1' === $a->dedupeKey && 'shell.php' === $a->details['arquivo']
+        ))->willReturn(['sent' => true, 'admins' => 1, 'webhook' => 'enviado']);
+
+        $locator = $this->createMock(ContainerInterface::class);
+        $locator->method('get')->willReturn($alerter);
+
+        $event = $this->handle(['files' => [$this->upload('shell.php', 'x')]], alerters: $locator);
+
+        $this->assertSame(415, $event->getResponse()?->getStatusCode());
+    }
+
+    public function testFalhaNoAlertaNaoLiberaOUpload(): void
+    {
+        $locator = $this->createMock(ContainerInterface::class);
+        $locator->method('get')->willThrowException(new \RuntimeException('banco fora'));
+
+        $event = $this->handle(['files' => [$this->upload('shell.php', 'x')]], alerters: $locator);
+
+        $this->assertSame(415, $event->getResponse()?->getStatusCode());
+    }
 }

@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use Mautic\CoreBundle\DependencyInjection\MauticCoreExtension;
+use MauticPlugin\MauticSecurityPatcheBundle\Alert\AlertThrottle;
+use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\UploadGuardSubscriber;
 use MauticPlugin\MauticSecurityPatcheBundle\Log\PhpTagLogProcessor;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_locator;
 
 return function (ContainerConfigurator $configurator): void {
     $services = $configurator->services()
@@ -25,5 +28,16 @@ return function (ContainerConfigurator $configurator): void {
 
     // Canal "mautic": grava a partir de NOTICE/WARNING. O canal padrão só grava erros.
     $services->set(UploadGuardSubscriber::class)
-        ->arg('$logger', service('monolog.logger.mautic'));
+        ->arg('$logger', service('monolog.logger.mautic'))
+        // Sob demanda: o subscriber roda em toda requisição, o alerta só numa recusa.
+        ->arg('$alerters', service_locator([SecurityAlerter::class => service(SecurityAlerter::class)]));
+
+    // Fora de var/cache para o estado sobreviver ao cache:clear.
+    $services->set(AlertThrottle::class)
+        ->arg('$stateDir', '%kernel.project_dir%/var/security-patche');
+
+    $services->set(SecurityAlerter::class)
+        ->arg('$logger', service('monolog.logger.mautic'))
+        ->arg('$pluginVersion', (require __DIR__.'/config.php')['version']);
+
 };
