@@ -80,7 +80,7 @@ class UploadGuardSubscriberTest extends TestCase
         $alerter = $this->createMock(SecurityAlerter::class);
         $alerter->expects($this->once())->method('alert')->with($this->callback(
             fn (SecurityAlert $a): bool => 'upload_blocked' === $a->type && '127.0.0.1' === $a->dedupeKey && 'shell.php' === $a->details['arquivo']
-        ))->willReturn(['sent' => true, 'admins' => 1, 'webhook' => 'enviado']);
+        ))->willReturn(['sent' => true, 'users' => 1, 'webhook' => 'enviado', 'email' => 'enviado']);
 
         $locator = $this->createMock(ContainerInterface::class);
         $locator->method('get')->willReturn($alerter);

@@ -24,7 +24,7 @@ class TestAlertCommand extends Command
     protected function configure(): void
     {
         $this->setName('mautic:security:test-alert')
-            ->setDescription('Envia um alerta de segurança de teste (notificação aos admins e webhook).');
+            ->setDescription('Envia um alerta de segurança de teste por todos os canais (notificação, e-mail e webhook).');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -36,9 +36,12 @@ class TestAlertCommand extends Command
             SecurityAlert::SEVERITY_WARNING
         ), true);
 
-        $output->writeln(sprintf('Admins notificados: %d', $result['admins']));
+        $output->writeln(sprintf('Notificação no sino: %d usuário(s)', $result['users']));
         $output->writeln(sprintf('Webhook: %s', $result['webhook']));
+        $output->writeln(sprintf('E-mail: %s', $result['email']));
 
-        return 'falhou' === $result['webhook'] || str_starts_with($result['webhook'], 'http ') || 'url inválida' === $result['webhook'] ? Command::FAILURE : Command::SUCCESS;
+        $failed = in_array($result['webhook'], ['falhou', 'url inválida'], true) || str_starts_with($result['webhook'], 'http ') || 'falhou' === $result['email'];
+
+        return $failed ? Command::FAILURE : Command::SUCCESS;
     }
 }

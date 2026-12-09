@@ -67,6 +67,13 @@ quem já está dentro.
 - Teste real: comando de teste chegou ao webhook com token; dois uploads de
   `<img src=x onerror=alert(1)>.php` do mesmo IP geraram um webhook e uma
   notificação por admin (o segundo foi agrupado), com o nome escapado.
+- 0.8.0: avisar todo admin virava alarme geral. Agora vai só para o
+  responsável informado no card do plugin (`Integration/`,
+  `Form/Type/ConfigFeaturesType`, `Alert/ResponsibleContacts`): e-mail pelo
+  mailer da instância e sino só para o usuário com esse e-mail
+  (`AdminRecipients::findByEmails`). Teste real: card abre em
+  Configurações → Plugins com o valor salvo, e-mail inválido é recusado, o
+  `test-alert` notificou só o usuário do e-mail informado.
 
 ### Fase 4 — Autoteste de exposição ✅
 

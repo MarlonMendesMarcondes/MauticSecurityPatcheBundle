@@ -24,8 +24,13 @@ checar a extensão. O plugin recusa com HTTP 415:
 Cada recusa gera um alerta (ver abaixo) com motivo, arquivo, rota e IP.
 
 **Alertas.** Todo alerta é gravado no log do Mautic. Fora da janela de
-repetição, também vira notificação (o sino) para todos os admins ativos e,
-se configurado, um POST JSON no webhook:
+repetição, também avisa **só o responsável pela instância**: o e-mail
+informado no card do plugin (Configurações → Plugins → Mautic Security
+Patche). Ele recebe um e-mail em texto puro, enviado pelo mailer da
+própria instância, e uma notificação no sino se tiver usuário com esse
+e-mail na instância. Os outros admins nunca são avisados, para o alerta não
+virar alarme geral. Sem responsável no card, fica só o log. Se configurado,
+também sai um POST JSON no webhook:
 
 ```json
 {
@@ -119,6 +124,8 @@ O plugin não substitui a regra no servidor web que bloqueia `var/`, `.env`,
 1. Copie a pasta para `plugins/MauticSecurityPatcheBundle`.
 2. `php bin/console cache:clear`
 3. `php bin/console mautic:plugins:reload`
+4. Em Configurações → Plugins, abra **Mautic Security Patche**, informe o
+   e-mail do responsável (vários separados por vírgula) e publique.
 
 Configuração (em `config/local.php`, todas opcionais):
 
@@ -127,7 +134,8 @@ Configuração (em `config/local.php`, todas opcionais):
 | `security_alert_webhook_url` | vazio | URL (http/https) que recebe os alertas em JSON. Vazio = só log e notificação. |
 | `security_alert_webhook_token` | vazio | Enviado no header `X-Mautic-Security-Token` para o webhook conferir a origem. |
 | `security_alert_throttle_minutes` | `360` | Mesmo alerta (tipo + chave, ex.: upload do mesmo IP) sai no máximo uma vez nesse intervalo. `0` = sem limite. |
-| `security_alert_notify_admins` | `true` | Notificação no Mautic para cada admin ativo. |
+| `security_alert_email` | `[]` | E-mails extras, além do responsável do card (ex.: caixa da equipe de segurança). |
+| `security_alert_notify_bell` | `true` | `false` = o responsável recebe só o e-mail, sem notificação no sino. |
 | `security_session_guard` | `true` | Liga o SessionGuard. |
 | `security_session_strict` | `false` | `true` = sessão sem vínculo (aberta antes do plugin) também é derrubada. |
 | `security_admin_watch_ignore` | `[]` | Usuários que a conferência de admins ignora (ex.: contas de integração criadas por script). |

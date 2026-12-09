@@ -7,6 +7,8 @@ use MauticPlugin\MauticSecurityPatcheBundle\Admin\AdminWatch;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\AlertThrottle;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\SessionGuardSubscriber;
+use MauticPlugin\MauticSecurityPatcheBundle\Integration\SecurityPatcheIntegration;
+use MauticPlugin\MauticSecurityPatcheBundle\Integration\Support\ConfigSupport;
 use MauticPlugin\MauticSecurityPatcheBundle\EventListener\UploadGuardSubscriber;
 use MauticPlugin\MauticSecurityPatcheBundle\Log\PhpTagLogProcessor;
 use MauticPlugin\MauticSecurityPatcheBundle\Scan\PublicPhpScanner;
@@ -43,6 +45,7 @@ return function (ContainerConfigurator $configurator): void {
 
     $services->set(SecurityAlerter::class)
         ->arg('$logger', service('monolog.logger.mautic'))
+        ->arg('$mailer', service('mailer.mailer'))
         ->arg('$pluginVersion', (require __DIR__.'/config.php')['version']);
 
     $services->set(ExposureSelfTest::class)
@@ -63,4 +66,15 @@ return function (ContainerConfigurator $configurator): void {
 
     $services->set(AdminWatch::class)
         ->arg('$stateDir', '%kernel.project_dir%/var/security-patche');
+
+    // Card na página de Plugins (mesmas tags do DialogHSMBundle). A página acha a
+    // integração pelo nome do arquivo (SecurityPatcheIntegration.php → SecurityPatche)
+    // e busca o serviço público mautic.integration.securitypatche.
+    $services->set(SecurityPatcheIntegration::class)
+        ->tag('mautic.integration')
+        ->tag('mautic.basic_integration');
+    $services->alias('mautic.integration.securitypatche', SecurityPatcheIntegration::class)->public();
+
+    $services->set(ConfigSupport::class)
+        ->tag('mautic.config_integration');
 };

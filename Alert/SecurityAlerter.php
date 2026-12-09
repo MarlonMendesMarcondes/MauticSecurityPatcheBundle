@@ -7,15 +7,21 @@ namespace MauticPlugin\MauticSecurityPatcheBundle\Alert;
 use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Model\NotificationModel;
 use MauticPlugin\MauticSecurityPatcheBundle\DTO\SecurityAlert;
+use Mautic\UserBundle\Entity\User;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Canal único de alertas do plugin.
  *
  * Todo alerta vai para o log. Se não estiver dentro da janela de repetição,
- * também vira notificação para cada admin ativo e, se configurado, POST JSON
- * no webhook (n8n). Falha de um canal não impede os outros nem quebra a
+ * vai também para o(s) responsável(is) pela instância (ResponsibleContacts:
+ * card do plugin + security_alert_email): e-mail pelo envio que a instância já
+ * usa e notificação no sino, se o responsável tiver usuário na instância. Se
+ * configurado, também POST JSON no webhook (n8n). Nunca para todos os admins. Falha de um canal não impede os outros nem quebra a
  * requisição que gerou o alerta.
  */
 class SecurityAlerter
@@ -26,15 +32,17 @@ class SecurityAlerter
         private CoreParametersHelper $parameters,
         private NotificationModel $notificationModel,
         private AdminRecipients $recipients,
+        private ResponsibleContacts $contacts,
         private HttpClientInterface $httpClient,
         private AlertThrottle $throttle,
         private LoggerInterface $logger,
         private string $pluginVersion = '',
+        private ?MailerInterface $mailer = null,
     ) {
     }
 
     /**
-     * @return array{sent: bool, admins: int, webhook: string}
+     * @return array{sent: bool, users: int, webhook: string, email: string}
      */
     public function alert(SecurityAlert $alert, bool $force = false): array
     {
@@ -44,25 +52,38 @@ class SecurityAlerter
         $window = max(0, (int) $this->parameters->get('security_alert_throttle_minutes', 360)) * 60;
 
         if (!$force && !$this->throttle->acquire($alert->throttleKey(), $window)) {
-            return ['sent' => false, 'admins' => 0, 'webhook' => 'agrupado'];
+            return ['sent' => false, 'users' => 0, 'webhook' => 'agrupado', 'email' => 'agrupado'];
         }
 
-        $admins  = $this->parameters->get('security_alert_notify_admins', true) ? $this->notifyAdmins($alert) : 0;
+        $emails  = $this->contacts->emails();
+        $users   = $this->parameters->get('security_alert_notify_bell', true) ? $this->notifyUsers($alert, $this->recipientUsers($emails)) : 0;
         $webhook = $this->sendWebhook($alert);
+        $email   = $this->sendEmail($alert, $emails);
 
-        return ['sent' => true, 'admins' => $admins, 'webhook' => $webhook];
+        return ['sent' => true, 'users' => $users, 'webhook' => $webhook, 'email' => $email];
     }
 
-    private function notifyAdmins(SecurityAlert $alert): int
+    /**
+     * @param string[] $emails
+     *
+     * @return User[]
+     */
+    private function recipientUsers(array $emails): array
     {
         try {
-            $admins = $this->recipients->findActiveAdmins();
+            return $this->recipients->findByEmails($emails);
         } catch (\Throwable $e) {
-            $this->logger->error('MauticSecurityPatche: não foi possível listar os admins', ['erro' => $e->getMessage()]);
+            $this->logger->error('MauticSecurityPatche: não foi possível listar quem recebe o alerta', ['erro' => $e->getMessage()]);
 
-            return 0;
+            return [];
         }
+    }
 
+    /**
+     * @param User[] $admins
+     */
+    private function notifyUsers(SecurityAlert $alert, array $admins): int
+    {
         $message = $this->notificationMessage($alert);
         $sent    = 0;
 
@@ -79,7 +100,7 @@ class SecurityAlerter
                 );
                 ++$sent;
             } catch (\Throwable $e) {
-                $this->logger->error('MauticSecurityPatche: falha ao notificar admin', ['erro' => $e->getMessage()]);
+                $this->logger->error('MauticSecurityPatche: falha ao notificar responsável', ['erro' => $e->getMessage()]);
             }
         }
 
@@ -117,6 +138,74 @@ class SecurityAlerter
             'data_hora'  => gmdate('Y-m-d\TH:i:s\Z'),
             'plugin'     => 'MauticSecurityPatcheBundle '.$this->pluginVersion,
         ];
+    }
+
+    public function emailSubject(SecurityAlert $alert): string
+    {
+        $host = parse_url((string) $this->parameters->get('site_url', ''), PHP_URL_HOST) ?: (string) gethostname();
+
+        return sprintf('[Alerta de segurança] %s — %s', $alert->title, $host);
+    }
+
+    public function emailBody(SecurityAlert $alert): string
+    {
+        $payload = $this->webhookPayload($alert);
+        $lines   = [
+            $alert->title,
+            '',
+            'Instância: '.$payload['instancia'],
+            'Servidor: '.$payload['servidor'],
+            'Severidade: '.$alert->severity,
+            'Data/hora (UTC): '.$payload['data_hora'],
+            '',
+        ];
+
+        foreach ($alert->details as $key => $value) {
+            $lines[] = $key.': '.$value;
+        }
+
+        $lines[] = '';
+        $lines[] = 'Enviado por '.$payload['plugin'].'. O mesmo alerta não se repete dentro da janela de '.(int) $this->parameters->get('security_alert_throttle_minutes', 360).' minutos.';
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Só texto puro: os detalhes trazem dados do atacante e não podem virar HTML.
+     *
+     * @param string[] $to
+     */
+    private function sendEmail(SecurityAlert $alert, array $to): string
+    {
+        if ([] === $to) {
+            return 'não configurado';
+        }
+
+        if (null === $this->mailer) {
+            return 'sem envio de e-mail';
+        }
+
+        $from = (string) $this->parameters->get('mailer_from_email', '');
+
+        try {
+            $email = (new Email())
+                ->to(...$to)
+                ->subject($this->emailSubject($alert))
+                ->text($this->emailBody($alert));
+
+            if (false !== filter_var($from, FILTER_VALIDATE_EMAIL)) {
+                $email->from(new Address($from, (string) $this->parameters->get('mailer_from_name', 'Mautic')));
+            }
+
+            $email->getHeaders()->addTextHeader('X-Mautic-Security-Alert', $alert->type);
+            $this->mailer->send($email);
+        } catch (\Throwable $e) {
+            $this->logger->error('MauticSecurityPatche: falha ao enviar e-mail de alerta', ['erro' => $e->getMessage()]);
+
+            return 'falhou';
+        }
+
+        return 'enviado';
     }
 
     private function sendWebhook(SecurityAlert $alert): string

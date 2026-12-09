@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautic Security Patche',
     'description' => 'Proteções contra execução de código e detecção de invasão: log sem tags PHP, bloqueio de upload de PHP, autoteste de exposição e alertas.',
-    'version'     => '0.7.2',
+    'version'     => '0.8.0',
     'author'      => 'Educa Insights',
 
     'parameters' => [
@@ -16,8 +16,11 @@ return [
         // Mesmo alerta (tipo + chave, ex.: upload recusado do mesmo IP) sai no máximo
         // uma vez nesta janela. O log registra todos. 0 = sem limite.
         'security_alert_throttle_minutes' => 360,
-        // Notificação dentro do Mautic para cada admin ativo.
-        'security_alert_notify_admins' => true,
+        // Quem recebe os alertas é o responsável cadastrado no card do plugin (página de
+        // Plugins). Aqui, e-mails extras, além do responsável.
+        'security_alert_email' => [],
+        // Notificação no sino para o responsável, se ele tiver usuário na instância.
+        'security_alert_notify_bell' => true,
 
         // Autoteste de exposição (mautic:security:selftest). Vazio = usa o site_url.
         'security_selftest_base_url' => '',

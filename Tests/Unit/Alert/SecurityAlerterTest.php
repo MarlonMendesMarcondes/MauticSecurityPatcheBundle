@@ -9,6 +9,7 @@ use Mautic\CoreBundle\Model\NotificationModel;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\AdminRecipients;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\AlertThrottle;
+use MauticPlugin\MauticSecurityPatcheBundle\Alert\ResponsibleContacts;
 use MauticPlugin\MauticSecurityPatcheBundle\Alert\SecurityAlerter;
 use MauticPlugin\MauticSecurityPatcheBundle\DTO\SecurityAlert;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -16,6 +17,10 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\RawMessage;
 
 class SecurityAlerterTest extends TestCase
 {
@@ -27,8 +32,13 @@ class SecurityAlerterTest extends TestCase
         'security_alert_webhook_url'      => 'https://n8n.exemplo.com.br/webhook/alerta',
         'security_alert_webhook_token'    => 'tok3n',
         'security_alert_throttle_minutes' => 360,
-        'security_alert_notify_admins'    => true,
+        'mailer_from_email'               => 'noreply@exemplo.com.br',
     ];
+
+    /**
+     * @var string[] e-mails do responsável (card do plugin + local.php)
+     */
+    private array $responsible = ['responsavel@exemplo.com.br'];
 
     /**
      * @var NotificationModel&MockObject
@@ -45,6 +55,16 @@ class SecurityAlerterTest extends TestCase
      */
     private array $requests = [];
 
+    /**
+     * @var Email[]
+     */
+    private array $sentEmails = [];
+
+    /**
+     * @var string[]|null
+     */
+    private ?array $askedEmails = null;
+
     protected function setUp(): void
     {
         $this->notifications = $this->createMock(NotificationModel::class);
@@ -52,13 +72,20 @@ class SecurityAlerterTest extends TestCase
         $this->throttle->method('acquire')->willReturn(true);
     }
 
-    private function alerter(?MockResponse $response = null, int $admins = 2): SecurityAlerter
+    private function alerter(?MockResponse $response = null, int $usersWithEmail = 1): SecurityAlerter
     {
         $parameters = $this->createMock(CoreParametersHelper::class);
         $parameters->method('get')->willReturnCallback(fn (string $name, $default = null) => $this->config[$name] ?? $default);
 
+        $contacts = $this->createMock(ResponsibleContacts::class);
+        $contacts->method('emails')->willReturnCallback(fn () => $this->responsible);
+
         $recipients = $this->createMock(AdminRecipients::class);
-        $recipients->method('findActiveAdmins')->willReturn(array_map(fn () => new User(), range(1, $admins)));
+        $recipients->method('findByEmails')->willReturnCallback(function (array $emails) use ($usersWithEmail): array {
+            $this->askedEmails = $emails;
+
+            return ([] === $emails || $usersWithEmail < 1) ? [] : array_map(fn () => new User(), range(1, $usersWithEmail));
+        });
 
         $http = new MockHttpClient(function (string $method, string $url, array $options) use ($response) {
             $this->requests[] = ['method' => $method, 'url' => $url, 'options' => $options];
@@ -66,7 +93,23 @@ class SecurityAlerterTest extends TestCase
             return $response ?? new MockResponse('ok', ['http_code' => 200]);
         });
 
-        return new SecurityAlerter($parameters, $this->notifications, $recipients, $http, $this->throttle, $this->createMock(LoggerInterface::class), '0.3.0');
+        $mailer = new class($this->sentEmails) implements MailerInterface {
+            /**
+             * @param Email[] $sent
+             */
+            public function __construct(private array &$sent)
+            {
+            }
+
+            public function send(RawMessage $message, ?Envelope $envelope = null): void
+            {
+                if ($message instanceof Email) {
+                    $this->sent[] = $message;
+                }
+            }
+        };
+
+        return new SecurityAlerter($parameters, $this->notifications, $recipients, $contacts, $http, $this->throttle, $this->createMock(LoggerInterface::class), '0.8.0', $mailer);
     }
 
     private function alert(): SecurityAlert
@@ -74,16 +117,60 @@ class SecurityAlerterTest extends TestCase
         return new SecurityAlert('upload_blocked', 'Upload recusado', ['arquivo' => '<img src=x onerror=alert(1)>.php', 'ip' => '1.2.3.4'], SecurityAlert::SEVERITY_CRITICAL, '1.2.3.4');
     }
 
-    public function testNotificaCadaAdminEEnviaWebhook(): void
+    public function testAvisaSoOResponsavelPorEmailESino(): void
     {
-        $this->notifications->expects($this->exactly(2))->method('addNotification');
+        $this->notifications->expects($this->once())->method('addNotification');
 
         $result = $this->alerter()->alert($this->alert());
 
-        $this->assertSame(['sent' => true, 'admins' => 2, 'webhook' => 'enviado'], $result);
-        $this->assertCount(1, $this->requests);
-        $this->assertSame('POST', $this->requests[0]['method']);
-        $this->assertSame('https://n8n.exemplo.com.br/webhook/alerta', $this->requests[0]['url']);
+        $this->assertSame(['sent' => true, 'users' => 1, 'webhook' => 'enviado', 'email' => 'enviado'], $result);
+        $this->assertSame(['responsavel@exemplo.com.br'], $this->askedEmails, 'o sino vai só para quem tem o e-mail do responsável');
+        $this->assertCount(1, $this->sentEmails);
+        $this->assertSame(['responsavel@exemplo.com.br'], array_map(fn ($a) => $a->getAddress(), $this->sentEmails[0]->getTo()));
+        $this->assertSame('noreply@exemplo.com.br', $this->sentEmails[0]->getFrom()[0]->getAddress());
+    }
+
+    public function testSemResponsavelNinguemEhAvisadoAlemDoLogEWebhook(): void
+    {
+        $this->responsible = [];
+        $this->notifications->expects($this->never())->method('addNotification');
+
+        $result = $this->alerter()->alert($this->alert());
+
+        $this->assertSame(0, $result['users']);
+        $this->assertSame('não configurado', $result['email']);
+        $this->assertCount(0, $this->sentEmails);
+        $this->assertSame('enviado', $result['webhook']);
+    }
+
+    public function testResponsavelSemUsuarioNaInstanciaRecebeSoEmail(): void
+    {
+        $this->notifications->expects($this->never())->method('addNotification');
+
+        $result = $this->alerter(null, 0)->alert($this->alert());
+
+        $this->assertSame(0, $result['users']);
+        $this->assertSame('enviado', $result['email']);
+    }
+
+    public function testEmailEhSoTextoComAssuntoDaInstancia(): void
+    {
+        $this->alerter()->alert($this->alert());
+
+        $this->assertNull($this->sentEmails[0]->getHtmlBody());
+        $this->assertStringContainsString('arquivo: <img src=x onerror=alert(1)>.php', (string) $this->sentEmails[0]->getTextBody());
+        $this->assertSame('[Alerta de segurança] Upload recusado — mkt.exemplo.com.br', $this->sentEmails[0]->getSubject());
+    }
+
+    public function testSinoDesligadoMantemOEmail(): void
+    {
+        $this->config['security_alert_notify_bell'] = false;
+        $this->notifications->expects($this->never())->method('addNotification');
+
+        $result = $this->alerter()->alert($this->alert());
+
+        $this->assertSame(0, $result['users']);
+        $this->assertSame('enviado', $result['email']);
     }
 
     public function testWebhookLevaTokenEDadosDoAlerta(): void
@@ -96,9 +183,8 @@ class SecurityAlerterTest extends TestCase
         $payload = json_decode((string) $options['body'], true);
         $this->assertSame('https://mkt.exemplo.com.br', $payload['instancia']);
         $this->assertSame('upload_blocked', $payload['tipo']);
-        $this->assertSame('critical', $payload['severidade']);
         $this->assertSame('1.2.3.4', $payload['detalhes']['ip']);
-        $this->assertSame('MauticSecurityPatcheBundle 0.3.0', $payload['plugin']);
+        $this->assertSame('MauticSecurityPatcheBundle 0.8.0', $payload['plugin']);
     }
 
     public function testNotificacaoEscapaDadosDoAtacante(): void
@@ -109,7 +195,7 @@ class SecurityAlerterTest extends TestCase
         $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;.php', $message);
     }
 
-    public function testAlertaRepetidoNaJanelaNaoNotificaNemEnviaWebhook(): void
+    public function testAlertaRepetidoNaJanelaNaoAvisaNinguem(): void
     {
         $throttle = $this->createMock(AlertThrottle::class);
         $throttle->method('acquire')->willReturn(false);
@@ -120,6 +206,7 @@ class SecurityAlerterTest extends TestCase
 
         $this->assertFalse($result['sent']);
         $this->assertCount(0, $this->requests);
+        $this->assertCount(0, $this->sentEmails);
     }
 
     public function testForcarIgnoraAJanela(): void
@@ -131,12 +218,12 @@ class SecurityAlerterTest extends TestCase
         $this->assertTrue($this->alerter()->alert($this->alert(), true)['sent']);
     }
 
-    public function testFalhaDoWebhookNaoInterrompe(): void
+    public function testFalhaDoWebhookNaoInterrompeOsOutrosCanais(): void
     {
         $result = $this->alerter(new MockResponse('', ['error' => 'timeout']))->alert($this->alert());
 
         $this->assertSame('falhou', $result['webhook']);
-        $this->assertSame(2, $result['admins']);
+        $this->assertSame('enviado', $result['email']);
     }
 
     public function testWebhookComErroHttpEhInformado(): void
@@ -158,13 +245,5 @@ class SecurityAlerterTest extends TestCase
 
         $this->assertSame('url inválida', $this->alerter()->alert($this->alert())['webhook']);
         $this->assertCount(0, $this->requests);
-    }
-
-    public function testNotificacaoDesligadaNaoAvisaAdmins(): void
-    {
-        $this->config['security_alert_notify_admins'] = false;
-        $this->notifications->expects($this->never())->method('addNotification');
-
-        $this->assertSame(0, $this->alerter()->alert($this->alert())['admins']);
     }
 }

@@ -126,7 +126,7 @@ class SessionGuardSubscriberTest extends TestCase
             fn (SecurityAlert $a): bool => 'session_user_swap' === $a->type
                 && 'mmendes (id 1)' === $a->details['usuario_na_sessao']
                 && 'id 13' === $a->details['login_feito_por']
-        ))->willReturn(['sent' => true, 'admins' => 1, 'webhook' => 'enviado']);
+        ))->willReturn(['sent' => true, 'users' => 1, 'webhook' => 'enviado', 'email' => 'enviado']);
 
         $this->forgeSessionAs($this->user(1, 'mmendes'));
         $event = $this->handle();

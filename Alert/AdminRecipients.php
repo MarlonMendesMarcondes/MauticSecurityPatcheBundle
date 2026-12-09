@@ -8,7 +8,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Mautic\UserBundle\Entity\User;
 
 /**
- * Admins ativos, que recebem a notificação de cada alerta.
+ * Usuários do Mautic que têm o e-mail de um responsável: recebem o alerta
+ * também no sino.
  */
 class AdminRecipients
 {
@@ -17,15 +18,20 @@ class AdminRecipients
     }
 
     /**
+     * @param string[] $emails
+     *
      * @return User[]
      */
-    public function findActiveAdmins(): array
+    public function findByEmails(array $emails): array
     {
+        if ([] === $emails) {
+            return [];
+        }
+
         return $this->entityManager->getRepository(User::class)->createQueryBuilder('u')
-            ->join('u.role', 'r')
-            ->where('r.isAdmin = :admin')
+            ->where('LOWER(u.email) IN (:emails)')
             ->andWhere('u.isPublished = :published')
-            ->setParameter('admin', true)
+            ->setParameter('emails', array_map('strtolower', $emails))
             ->setParameter('published', true)
             ->getQuery()
             ->getResult();

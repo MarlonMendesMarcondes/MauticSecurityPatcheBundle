@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- Responsável pela instância: card do plugin na página de Plugins com o
+  campo "E-mail do responsável" (vários separados por vírgula, cada um
+  validado). Os alertas vão só para esse responsável: e-mail em texto puro
+  pelo mailer da instância e sino para o usuário com o mesmo e-mail. Antes,
+  todo admin ativo recebia a notificação.
+- Parâmetros: sai `security_alert_notify_admins`; entram
+  `security_alert_email` (e-mails extras) e `security_alert_notify_bell`.
+- `mautic:security:test-alert` mostra o resultado do sino, do webhook e do
+  e-mail.
+
 ## 0.7.2
 
 - Conferência de admins: na primeira conferência, admin com autor
