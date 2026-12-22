@@ -85,6 +85,17 @@ Não apaga nem move nada: lista, alerta e sai com `1`. Não confere `app/`,
 
     */15 * * * * php /caminho/bin/console mautic:security:scan
 
+**Pastas do sistema graváveis.** O mesmo `mautic:security:scan` confere o
+que o usuário do PHP consegue escrever fora do Mautic: pastas de binários e
+de bibliotecas (e cada arquivo delas), `/etc` (cron, systemd, sudoers, pam,
+ssh), `/root`, as pastas do OpenLiteSpeed fora dos sites (`bin`, `conf`,
+`modules`, `lsns`, `fcgi-bin`, `admin`, `lsphp*`) e todo arquivo que o cron
+ou o systemd executam como root. Qualquer um desses gravável é um caminho
+direto para root a partir de uma falha no PHP, por isso gera alerta crítico
+(`system_writable`). O teste usa o próprio usuário do processo: só vale
+rodando como o usuário do PHP (o do cron). Rodando como root, essa parte é
+pulada com aviso. Caminhos em `security_scan_ignore` ficam de fora.
+
 **SessionGuard.** No login, o plugin grava, fora do armazenamento de sessões
 do PHP, qual usuário entrou em cada sessão. Se o usuário da sessão mudar sem
 um novo login (alguém com acesso ao servidor editou o arquivo de sessão para

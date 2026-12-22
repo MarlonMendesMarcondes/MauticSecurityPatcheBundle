@@ -30,6 +30,7 @@ class AlertEmailRenderer
         'admin_password_changed' => 'Confirme com o dono da conta se foi ele quem trocou a senha.',
         'exposure'               => 'Há arquivo sensível acessível pela web. Bloqueie o acesso no servidor web e troque os segredos que estavam nele.',
         'suspicious_files'       => 'Confira cada arquivo antes de apagar: ele pode ser evidência de invasão. Rode mautic:security:scan para ver a lista completa.',
+        'system_writable'        => 'Quem executar código pelo PHP consegue trocar esses arquivos e virar root. Devolva o dono para root (compare com outro servidor igual) e confira com dpkg --verify se algum binário foi alterado.',
         'test'                   => 'Nada a fazer: é só um teste do canal de alertas.',
     ];
 

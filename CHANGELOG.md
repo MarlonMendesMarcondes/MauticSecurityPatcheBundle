@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0
+
+- `mautic:security:scan` confere pastas do sistema graváveis pelo usuário do
+  PHP (fase 9): binários, bibliotecas, `/etc` (cron, systemd, sudoers, pam,
+  ssh), `/root`, pastas do OpenLiteSpeed fora dos sites e arquivos
+  executados como root pelo cron e pelo systemd. Alerta crítico
+  `system_writable`, com orientação no e-mail. Como root, a checagem é
+  pulada com aviso.
+- ROADMAP: fases 10 a 12 (contexto no alerta de upload, upload só em rotas
+  que recebem arquivo, sinal de varredura para o fail2ban).
+
 ## 0.8.1
 
 - E-mail de alerta formatado: HTML com faixa de severidade (Crítico/Atenção),

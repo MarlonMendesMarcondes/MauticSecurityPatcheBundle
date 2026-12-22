@@ -24,6 +24,10 @@ quem já está dentro.
 | 6 | Vínculo de sessão (SessionGuard) | detecta e bloqueia | ✅ feito (0.6.0) |
 | 7 | Admin criado fora da tela | detecta | ✅ feito (0.7.0) |
 | 8 | Integridade do código (app/, plugins/, vendor/) | detecta | 💡 ideia |
+| 9 | Pastas do sistema graváveis pelo usuário do PHP | detecta | ✅ feito (0.9.0) |
+| 10 | Alerta de upload com contexto (anônimo/logado, rota existe, volume do IP) | reduz alarme falso | 💡 ideia |
+| 11 | Upload só nas rotas que recebem arquivo | impede | 💡 ideia |
+| 12 | Sinal de varredura para o fail2ban | bloqueia | 💡 ideia |
 
 ### Fase 1 — Log sem tag PHP ✅
 
@@ -173,6 +177,62 @@ quem já está dentro.
 - Lista de referência (hash) de `app/`, `plugins/` e `vendor/` gerada no
   deploy; alerta quando um arquivo muda ou aparece fora de um deploy.
 - Pega webshell escondido em código legítimo, que a fase 5 não olha.
+
+### Fase 9 — Pastas do sistema graváveis pelo usuário do PHP ✅
+
+Origem: em produção, um `chown -R nobody:nogroup .` colado numa sequência de
+deploy com `cd` relativos rodou fora da instância e deixou de dono nobody
+`/usr/sbin` (sshd, ufw...), boa parte de `/usr/lib`, `/usr/share` e
+`/usr/libexec` em um servidor, e `/usr/local/lsws` (módulos `.so` que o
+servidor web carrega como root) em outro. Quem executasse código pelo PHP
+viraria root trocando um desses arquivos. Só foi percebido semanas depois,
+investigando outro alerta.
+
+- `Scan/SystemWritableChecker`, chamado pelo `mautic:security:scan`: testa
+  com `is_writable()`, no próprio usuário do processo (o cron roda como o
+  usuário do PHP), pastas de binários, bibliotecas, `/etc` (cron, systemd,
+  sudoers, pam, ssh), `/root` e as pastas do OpenLiteSpeed fora dos sites
+  (`bin`, `conf`, `modules`, `lsns`, `fcgi-bin`, `admin`, `lsphp*`).
+- Em pastas de binários e bibliotecas confere também cada arquivo (dono
+  errado em arquivo com a pasta certa). Um achado por pasta, com a contagem e
+  exemplos.
+- Lê `/etc/crontab`, `/etc/cron.d/*` e as units de `/etc/systemd/system`:
+  arquivo executado como root e gravável pelo usuário do PHP é apontado
+  (inclusive `bin/console` do Mautic rodado pelo cron do root).
+- Como root tudo é gravável: a checagem é pulada e o comando avisa.
+- Alerta `system_writable` (crítico), separado do `suspicious_files`.
+- Teste real: como o usuário do PHP, zero achados em servidores corretos e,
+  no servidor afetado, scripts do `open-iscsi` executados pelo systemd como
+  root, `/usr/libexec` e `/usr/share` — restos do mesmo `chown` que não
+  tinham sido vistos na correção manual.
+
+### Fase 10 — Alerta de upload com contexto (ideia)
+
+- Um upload recusado chegou como crítico, e só cruzando logs deu para ver que
+  era um scanner automático (Nuclei) mandando `agent.py` para uma rota que
+  nem existe no Mautic.
+- Incluir no alerta: anônimo ou usuário logado (e qual), se a rota existe,
+  quantas requisições o IP fez na última hora (contador em cache),
+  User-Agent e Host.
+- Severidade pelo contexto: usuário logado em rota real = crítico; anônimo em
+  rota inexistente = aviso "varredura automática, upload barrado".
+
+### Fase 11 — Upload só nas rotas que recebem arquivo (ideia)
+
+- O mesmo scanner mandou anexos com extensão comum para rotas públicas que
+  não recebem arquivo; passaram pela fase 2 e geraram erros
+  `Serialization of UploadedFile` no Mautic.
+- Lista de rotas que aceitam upload (GrapesJS, editor de e-mail, assets,
+  envio de formulário com campo de arquivo, API, uploads de plugins);
+  qualquer outra rota com arquivo é recusada antes do roteamento.
+- Começar em modo só-registro para montar a lista sem quebrar plugin.
+
+### Fase 12 — Sinal de varredura para o fail2ban (ideia)
+
+- Marcas claras de scanner (payload `oast.*`/`interact.sh`, `/nuclei.svg`,
+  sequência de 404 do mesmo IP) viram uma linha em formato fixo no log.
+- Uma jail do fail2ban lê essa linha e bloqueia o IP, no mesmo modelo da
+  jail da API já usada em produção. O plugin continua sem mexer no firewall.
 
 ## Como testar cada fase
 
